@@ -1,0 +1,5 @@
+/target
+/dist
+# Derlenmiş exe ve kişisel ayarlar depoya girmez
+/PadMouse.exe
+/padmouse.ini
