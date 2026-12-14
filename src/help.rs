@@ -1,4 +1,4 @@
-﻿//! Tuş rehberi: ekranın ortasında, Xbox renklerinde tuş etiketleriyle iki sütunluk kart.
+//! Tuş rehberi: ekranın ortasında, Xbox renklerinde tuş etiketleriyle iki sütunluk kart.
 //! Kontrolcüde Back basılı tutunca veya tepsi menüsünden açılır.
 
 use std::sync::atomic::{AtomicIsize, AtomicU32, Ordering::Relaxed};
@@ -170,6 +170,9 @@ unsafe fn render() {
     let tx = (bx + br + p(16.0)) as i32;
     c.text("PadMouse", rect(tx, (by - p(32.0)) as i32, x1 as i32, (by + p(4.0)) as i32), title.0, t.text, 1.0, DT_LEFT);
     c.text("Tuş rehberi", rect(tx, (by + p(4.0)) as i32, x1 as i32, (by + p(28.0)) as i32), sub.0, t.muted, 1.0, DT_LEFT);
+
+    // Sağ üstte kontrolcü pili
+    draw::battery_badge(&mut c, (x1 - p(COL1)) as i32, by as i32, p(12.0), sub.0, &t);
 
     // Başlık altı 1 px çizgi
     c.rrect(x0 + p(COL1), y0 + p(100.0), x1 - p(COL1), y0 + p(100.0) + s.max(1.0), 0.0, t.line.0, t.line.1);

@@ -50,10 +50,23 @@ extern "system" {
 
 type GetStateFn = unsafe extern "system" fn(u32, *mut XState) -> u32;
 type SetStateFn = unsafe extern "system" fn(u32, *mut Vibration) -> u32;
+type BatteryFn = unsafe extern "system" fn(u32, u8, *mut BatteryInfo) -> u32;
+
+#[repr(C)]
+#[derive(Default)]
+struct BatteryInfo {
+    kind: u8,
+    level: u8,
+}
+
+/// Pil türü: 0 bağlı değil, 1 kablolu, 2 alkalin, 3 şarjlı, 255 bilinmiyor.
+pub const BATTERY_WIRED: u8 = 1;
+pub const BATTERY_UNKNOWN: u8 = 255;
 
 pub struct XInput {
     get: GetStateFn,
     set: Option<SetStateFn>,
+    battery: Option<BatteryFn>,
 }
 
 impl XInput {
@@ -69,9 +82,11 @@ impl XInput {
                     continue;
                 }
                 let s = GetProcAddress(m, b"XInputSetState\0".as_ptr());
+                let bt = GetProcAddress(m, b"XInputGetBatteryInformation\0".as_ptr());
                 return Some(XInput {
                     get: std::mem::transmute::<*mut c_void, GetStateFn>(p),
                     set: (!s.is_null()).then(|| std::mem::transmute::<*mut c_void, SetStateFn>(s)),
+                    battery: (!bt.is_null()).then(|| std::mem::transmute::<*mut c_void, BatteryFn>(bt)),
                 });
             }
         }
@@ -88,5 +103,13 @@ impl XInput {
             let mut v = Vibration { left, right };
             unsafe { set(slot, &mut v) };
         }
+    }
+
+    /// Kontrolcü pili: (tür, seviye 0 boş .. 3 dolu). Okunamazsa None.
+    pub fn battery(&self, slot: u32) -> Option<(u8, u8)> {
+        let f = self.battery?;
+        let mut b = BatteryInfo::default();
+        // 0 = BATTERY_DEVTYPE_GAMEPAD
+        (unsafe { f(slot, 0, &mut b) } == 0 && b.kind != 0).then_some((b.kind, b.level.min(3)))
     }
 }

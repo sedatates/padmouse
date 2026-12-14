@@ -1,4 +1,4 @@
-﻿# PadMouse
+# PadMouse
 
 Xbox kontrolcüsünü fareye, ses kumandasına ve ekran klavyesine çeviren küçük, hızlı bir Windows uygulaması.
 Rust ile yazıldı; ~470 KB, yaklaşık 15 MB RAM. Görev çubuğunda simgesi olur, oyunlara karışmaz.
@@ -66,6 +66,12 @@ X ile açılır. Odağı çalmaz, yazdığın harfler o an açık olan pencereye
 
 Ses doğrudan Windows'un ses sistemi üzerinden (varsayılan hoparlör/kulaklık) ayarlanır; ekranın sağında PadMouse'un kendi dikey göstergesi çıkar. Sessizdeyken gri olur. Ayarlardan Windows'un kendi göstergesine dönülebilir.
 
+## Kontrolcü pili
+
+Pil durumu tuş rehberinin ve ayarların sağ üstünde, fare modu açılıp kapanınca bildirimde ve görev çubuğu simgesinin ipucunda görünür.
+Bluetooth ile bağlı kontrolcülerde gerçek yüzde (Windows'un Bluetooth ayarlarında gösterdiği değer), USB ya da Xbox kablosuz adaptörde Boş / Az / Orta / Dolu ya da Kablolu yazar.
+Pil %20'nin, sonra %7'nin altına inince bir kez uyarı çıkar.
+
 ## Ayarlar
 
 **Menü'yü basılı tut** ya da görev çubuğu simgesine sağ tıkla → **Ayarlar**. D-pad ile seç ve değiştir, A ile aç/kapat, B ile kapat; fareyle de kullanılır. Değişiklikler anında kaydedilir ve uygulanır:
@@ -111,7 +117,8 @@ PadMouse is a tiny (~470 KB) Windows tray app written in Rust that turns an Xbox
 
 - **a mouse** — left stick moves the cursor, right stick scrolls, A/B/Y click; RB/LB for fast/precise cursor;
 - **a volume remote** — RT/LT raise/lower volume (pressure-sensitive) with its own on-screen indicator, Back mutes, Menu plays/pauses;
-- **an on-screen keyboard** that works with the D-pad (Turkish Q layout).
+- **an on-screen keyboard** that works with the D-pad (Turkish Q layout);
+- **a battery indicator** for the controller (exact percentage over Bluetooth), with a low-battery warning.
 
 Toggle mouse mode with **X + Menu**. Hold **Back** for the button guide, hold **Menu** for settings. When mouse mode is off, the controller works normally in games. The UI is in Turkish.
 

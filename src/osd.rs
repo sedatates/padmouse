@@ -1,4 +1,4 @@
-﻿//! Ekranın altında beliren, tıklamayı engellemeyen, kendiliğinden kaybolan bildirim.
+//! Ekranın altında beliren, tıklamayı engellemeyen, kendiliğinden kaybolan bildirim.
 //! Durum göstergesi olduğu için hap şeklinde. Vurgu rengi yalnızca "fare modu açık"ta.
 
 use std::sync::atomic::{AtomicIsize, Ordering::Relaxed};
@@ -16,6 +16,8 @@ pub const OFF: u32 = 2;
 pub const RELOADED: u32 = 3;
 pub const DISCONNECTED: u32 = 4;
 pub const ALREADY: u32 = 5;
+pub const BATTERY_LOW: u32 = 6;
+pub const BATTERY_EMPTY: u32 = 7;
 
 /// Tepsi simgesi renkleri.
 pub const GREEN: Rgb = draw::ACCENT;
@@ -35,6 +37,8 @@ fn content(kind: u32) -> (&'static str, &'static str, bool) {
         RELOADED => ("Ayarlar uygulandı", "padmouse.ini", false),
         DISCONNECTED => ("Kontrolcü bağlantısı koptu", "Bağlanınca kaldığı yerden devam eder", false),
         ALREADY => ("PadMouse zaten çalışıyor", "Simgesi görev çubuğunun sağında", false),
+        BATTERY_LOW => ("Kontrolcü pili azaldı", "Şarj et ya da pili değiştir", false),
+        BATTERY_EMPTY => ("Kontrolcü pili bitmek üzere", "Kısa süre içinde kapanabilir", false),
         _ => ("PadMouse hazır", "X + Menü ile fare modunu aç", false),
     }
 }
@@ -72,8 +76,14 @@ pub unsafe fn show(kind: u32) {
     let r = 24.0 * s;
     let (bx, by) = (x0 + 16.0 * s + r, (y0 + y1) / 2.0);
     c.circle(bx, by, r, t.raised, 1.0);
-    let isz = 28.0 * s;
-    icon::draw(&mut c, bx - isz / 2.0, by - isz / 2.0, isz, if active { draw::ACCENT } else { t.muted }, 1.0);
+    if kind == BATTERY_LOW || kind == BATTERY_EMPTY {
+        let bh = 14.0 * s;
+        let bw = bh * 1.9 + (bh / 9.0).max(1.0) * 2.2;
+        draw::battery_icon(&mut c, bx - bw / 2.0, by, bh, if kind == BATTERY_EMPTY { 5 } else { 20 }, &t);
+    } else {
+        let isz = 28.0 * s;
+        icon::draw(&mut c, bx - isz / 2.0, by - isz / 2.0, isz, if active { draw::ACCENT } else { t.muted }, 1.0);
+    }
 
     let left = (bx + r + 16.0 * s) as i32;
     let right = (x1 - 28.0 * s) as i32;
@@ -82,6 +92,10 @@ pub unsafe fn show(kind: u32) {
     let f2 = Font::new(px(draw::T_BODY), 400);
     c.text(title, rect(left, mid - px(24.0), right, mid), f1.0, t.text, 1.0, DT_LEFT);
     c.text(sub, rect(left, mid, right, mid + px(22.0)), f2.0, t.muted, 1.0, DT_LEFT);
+    // Mod değişince pil de görünsün (başlık satırının sağında)
+    if matches!(kind, ON | OFF | READY) {
+        draw::battery_badge(&mut c, right, mid - px(12.0), px(11.0) as f32, f2.0, &t);
+    }
 
     let wa = draw::work_area();
     let x = wa.left + (wa.right - wa.left - w) / 2;

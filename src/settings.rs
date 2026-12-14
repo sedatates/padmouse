@@ -1,4 +1,4 @@
-﻿//! Ayarlar penceresi: iki sütun, kontrolcüyle (D-pad + A + B) ve fareyle kullanılır.
+//! Ayarlar penceresi: iki sütun, kontrolcüyle (D-pad + A + B) ve fareyle kullanılır.
 //! Her değişiklik anında padmouse.ini'ye yazılır; arka plan döngüsü onu en geç
 //! bir saniyede uygular. Tema ve boyut bu pencerede hemen değişir.
 
@@ -364,6 +364,7 @@ unsafe fn render() -> (Canvas, i32, i32) {
     c.circle(kx, ky, kr, t.raised, 1.0);
     let icons = Font::icons(pi(draw::T_CAPTION));
     c.text("\u{E711}", rect((kx - kr) as i32, (ky - kr) as i32, (kx + kr) as i32, (ky + kr) as i32), icons.0, t.text, 1.0, DT_CENTER);
+    draw::battery_badge(&mut c, (kx - kr - p(20.0)) as i32, ky as i32, p(12.0), body.0, &t);
     c.rrect(x0 + p(COL_X[0]), y0 + p(96.0), x1 - p(COL_X[0]), y0 + p(96.0) + s.max(1.0), 0.0, t.line.0, t.line.1);
 
     // Bölüm başlıkları

@@ -1,8 +1,9 @@
-﻿// PadMouse: Xbox kontrolcüsünü fare + ses kumandasına çevirir.
+// PadMouse: Xbox kontrolcüsünü fare + ses kumandasına çevirir.
 // Görev çubuğunda simgesi olur, konsol penceresi açmaz.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod audio;
+mod battery;
 mod config;
 mod draw;
 mod help;
@@ -87,7 +88,11 @@ unsafe fn tray(hwnd: HWND, msg: u32) {
     nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
     nid.uCallbackMessage = WM_TRAY;
     nid.hIcon = ICONS[idx].load(Relaxed) as HICON;
-    copy_into(&mut nid.szTip, tip);
+    let tip = match draw::battery_text() {
+        Some(b) if CONNECTED.load(Relaxed) => format!("{} · pil: {}", tip, b.to_lowercase()),
+        _ => tip.to_string(),
+    };
+    copy_into(&mut nid.szTip, &tip);
     Shell_NotifyIconW(msg, &nid);
 }
 

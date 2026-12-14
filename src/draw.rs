@@ -1,4 +1,4 @@
-﻿//! Kendi küçük çizim motorumuz ve PadMouse'un tasarım sistemi.
+//! Kendi küçük çizim motorumuz ve PadMouse'un tasarım sistemi.
 //!
 //! Her pencere 32 bitlik, saydamlığı olan bir tuvale çizilir (kenarları
 //! yumuşatılmış şekiller, kart gölgesi) ve UpdateLayeredWindow ile basılır.
@@ -456,6 +456,86 @@ pub fn chip(c: &mut Canvas, x: i32, cy: i32, label: &str, h: i32, f: HFONT) -> i
     w
 }
 
+// ---------------------------------------------------------------- pil
+
+/// Uyarı kırmızısı: yalnızca kontrolcü pili azken.
+pub const WARN: Rgb = (239, 68, 68);
+/// Bu yüzdenin altı "az" sayılır.
+pub const BATTERY_LOW: u8 = 20;
+
+/// Ortak pil durumu: worker yazar, pencereler okur. 0 = bilinmiyor.
+static BATTERY: AtomicU32 = AtomicU32::new(0);
+
+/// Değiştiyse true döner.
+pub fn set_battery(v: Option<crate::battery::Battery>) -> bool {
+    use crate::battery::Battery::*;
+    let n = match v {
+        None => 0,
+        Some(Wired) => 0x1_0000 | 0x200,
+        Some(Percent(p, exact)) => 0x1_0000 | (exact as u32) << 8 | p as u32,
+    };
+    BATTERY.swap(n, Relaxed) != n
+}
+
+pub fn battery() -> Option<crate::battery::Battery> {
+    use crate::battery::Battery::*;
+    let n = BATTERY.load(Relaxed);
+    if n & 0x1_0000 == 0 {
+        None
+    } else if n & 0x200 != 0 {
+        Some(Wired)
+    } else {
+        Some(Percent((n & 0xFF) as u8, n & 0x100 != 0))
+    }
+}
+
+/// "%76", tahminse "Orta", kabloluysa "Kablolu".
+pub fn battery_text() -> Option<String> {
+    use crate::battery::Battery::*;
+    Some(match battery()? {
+        Wired => "Kablolu".into(),
+        Percent(p, true) => format!("%{}", p),
+        Percent(p, false) => match p {
+            0..=10 => "Boş",
+            11..=20 => "Az",
+            21..=60 => "Orta",
+            _ => "Dolu",
+        }
+        .into(),
+    })
+}
+
+/// Pil simgesi: (x, cy) sol kenar ve dikey merkez, h yükseklik; yüzdeyle orantılı dolar.
+/// Dönüş genişlik. Az ise kırmızı.
+pub fn battery_icon(c: &mut Canvas, x: f32, cy: f32, h: f32, pct: u8, t: &Theme) -> f32 {
+    let w = h * 1.9;
+    let line = (h / 9.0).max(1.0);
+    let col = if pct <= BATTERY_LOW { WARN } else { t.text };
+    let (top, bot) = (cy - h / 2.0, cy + h / 2.0);
+    c.stroke(x, top, x + w, bot, h * 0.22, line, col, 1.0);
+    c.rrect(x + w + line * 0.6, cy - h * 0.2, x + w + line * 2.2, cy + h * 0.2, line * 0.6, col, 1.0);
+    let pad = line * 2.0;
+    let inner = w - pad * 2.0;
+    let fill = (inner * pct.min(100) as f32 / 100.0).max(if pct > 0 { line * 1.5 } else { 0.0 });
+    if fill > 0.0 {
+        c.rrect(x + pad, top + pad, x + pad + fill, bot - pad, line * 0.5, col, 1.0);
+    }
+    w + line * 2.2
+}
+
+/// Başlıklarda: [pil simgesi] %76 — sağ kenarı 'right' olacak şekilde. Bilinmiyorsa çizmez.
+pub fn battery_badge(c: &mut Canvas, right: i32, cy: i32, h: f32, f: HFONT, t: &Theme) {
+    use crate::battery::Battery::*;
+    let (Some(text), Some(b)) = (battery_text(), battery()) else { return };
+    let tw = measure(&text, f);
+    let tx = right - tw;
+    let low = matches!(b, Percent(p, _) if p <= BATTERY_LOW);
+    c.text(&text, rect(tx, cy - h as i32, right + 2, cy + h as i32), f, if low { WARN } else { t.muted }, 1.0, DT_LEFT);
+    if let Percent(p, _) = b {
+        let iw = h * 1.9 + (h / 9.0).max(1.0) * 2.2;
+        battery_icon(c, tx as f32 - h * 0.5 - iw, cy as f32, h, p, t);
+    }
+}
 // ---------------------------------------------------------------- hareket
 
 /// Hareket zamanlayıcısının kimliği; her pencere WM_TIMER'da `tick` çağırır.

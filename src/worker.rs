@@ -1,4 +1,4 @@
-﻿//! Kontrolcüyü okuyan arka plan döngüsü. Arayüzle yalnızca atomik bayraklar ve
+//! Kontrolcüyü okuyan arka plan döngüsü. Arayüzle yalnızca atomik bayraklar ve
 //! PostMessage üzerinden konuşur, böylece ana pencere hiç beklemez.
 
 use std::path::PathBuf;
@@ -70,6 +70,8 @@ pub struct Worker {
     xi: XInput,
     audio: Option<Audio>,
     last_pct: Option<i32>,
+    last_battery: Instant,
+    battery_level: Option<u8>,
     key_steps: u32,
     hwnd: isize,
     cfg: Config,
@@ -121,6 +123,8 @@ impl Worker {
             xi,
             audio: Audio::new(),
             last_pct: None,
+            last_battery: now - Duration::from_secs(60),
+            battery_level: None,
             key_steps: 0,
             hwnd,
             cfg_mtime: config::mtime(&cfg_path),
@@ -213,6 +217,34 @@ impl Worker {
         self.osd(if on { osd::ON } else { osd::OFF });
     }
 
+    /// Pili oku; değiştiyse tepsiyi güncelle, azaldıysa her eşikte bir kez uyar.
+    fn check_battery(&mut self) {
+        use crate::battery::{bluetooth_percent, Battery};
+        let b = match self.xi.battery(self.slot) {
+            Some((BATTERY_WIRED, _)) => Some(Battery::Wired),
+            // XInput yalnızca 4 kaba seviye verir: boş, az, orta, dolu
+            Some((kind, level)) if kind != BATTERY_UNKNOWN => Some(Battery::Percent([5, 20, 60, 100][level.min(3) as usize], false)),
+            // Bluetooth'ta XInput pil bilmez; Windows'un tuttuğu yüzdeyi oku
+            _ => bluetooth_percent().map(|p| Battery::Percent(p, true)),
+        };
+        if crate::draw::set_battery(b) {
+            self.post(WM_APP_STATE, 0);
+        }
+        let pct = match b {
+            Some(Battery::Percent(p, _)) => Some(p),
+            _ => None,
+        };
+        if let Some(p) = pct {
+            let was = self.battery_level;
+            if p <= 7 && was.map_or(true, |w| w > 7) {
+                self.osd(osd::BATTERY_EMPTY);
+            } else if p <= crate::draw::BATTERY_LOW && was.map_or(true, |w| w > crate::draw::BATTERY_LOW) {
+                self.osd(osd::BATTERY_LOW);
+            }
+        }
+        self.battery_level = pct;
+    }
+
     fn check_config(&mut self) {
         let m = config::mtime(&self.cfg_path);
         if m == self.cfg_mtime {
@@ -257,11 +289,19 @@ impl Worker {
             }
         }
         let any = pad.is_some();
+        if any && now - self.last_battery >= Duration::from_secs(5) {
+            self.last_battery = now;
+            self.check_battery();
+        }
         if any != CONNECTED.load(Relaxed) {
             CONNECTED.store(any, Relaxed);
             self.post(WM_APP_STATE, 0);
-            if !any && self.active {
-                self.osd(osd::DISCONNECTED);
+            if !any {
+                crate::draw::set_battery(None);
+                self.battery_level = None;
+                if self.active {
+                    self.osd(osd::DISCONNECTED);
+                }
             }
         }
         pad
